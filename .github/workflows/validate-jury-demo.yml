@@ -40,3 +40,5 @@ jobs:
           grep -q "jury-files-panel" index.html
           grep -q "storage/v1/object/solsouple" index.html
           grep -q "filePollTimer" index.html
+          grep -Fq "replace(/[\\u0300-\\u036f]/g,'')" index.html
+          grep -Fq "jury-files-upload" index.html
