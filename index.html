@@ -290,7 +290,7 @@
       if(!files.length){msg.textContent='Sélectionnez au moins un fichier.';return}
       if(files.some(x=>x.size>20*1024*1024)){msg.textContent='Chaque fichier doit faire 20 Mo maximum.';return}
       const btn=document.getElementById('jury-files-upload');btn.disabled=true;msg.textContent='Dépôt en cours…';
-      try{await window.__ensureJurySession();for(const file of files){const safe=file.name.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-zA-Z0-9._-]+/g,'_').replace(/^\\.+/,'').slice(0,120)||'document';const path=FILE_PREFIX+Date.now()+'_'+(++uploadSeq)+'_'+safe;const r=await fetch(SUPABASE_URL+'/storage/v1/object/solsouple/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:fileHeaders({'Content-Type':file.type||'application/octet-stream','x-upsert':'false'}),body:file});if(!r.ok)throw new Error('Dépôt refusé pour '+file.name+' ('+r.status+').')}
+      try{await window.__ensureJurySession();for(const file of files){const safe=file.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9._-]+/g,'_').replace(/^\.+/,'').slice(0,120)||'document';const path=FILE_PREFIX+Date.now()+'_'+(++uploadSeq)+'_'+safe;const r=await fetch(SUPABASE_URL+'/storage/v1/object/solsouple/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:fileHeaders({'Content-Type':file.type||'application/octet-stream','x-upsert':'false'}),body:file});if(!r.ok)throw new Error('Dépôt refusé pour '+file.name+' ('+r.status+').')}
         input.value='';await refreshFiles();msg.textContent='Pièces déposées et disponibles sur les autres postes.'; 
       }catch(e){msg.textContent=e.message}finally{btn.disabled=false}
     });
