@@ -37,3 +37,6 @@ jobs:
           grep -q "solsouple-track-v15" index.html
           grep -q "solsouple-sub-v15" index.html
           grep -q "solsouple-chorus-v15" index.html
+          grep -q "jury-files-panel" index.html
+          grep -q "storage/v1/object/solsouple" index.html
+          grep -q "filePollTimer" index.html
