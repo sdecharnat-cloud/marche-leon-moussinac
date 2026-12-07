@@ -299,7 +299,7 @@
   document.getElementById('nav')?.addEventListener('click',e=>{if(e.target&&e.target.dataset&&e.target.dataset.p==='dce')addFilesPanel()});
   try{const saved=JSON.parse(localStorage.getItem(SESSION_KEY)||'null');if(saved&&saved.access_token&&saved.refresh_token){session=saved;connected(saved,true).catch(e=>{console.warn(e);shade.style.display='flex';say('Session à renouveler. Connectez-vous à nouveau.')})}}catch(e){}
 })();
-</script>
+<\/script>
 
 </body></html>`;
         const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + html], { type: 'application/msword' })); a.download = 'Analyse_DCE_Leon_Moussinac_SOLSOUPLE.doc'; a.click();
