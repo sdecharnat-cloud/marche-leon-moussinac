@@ -227,7 +227,8 @@
   const SUPABASE_PUBLISHABLE_KEY='sb_publishable_iNtLZtB4xS8xvMboyQLcBA_no-eaOuZ';
   const SHARED_ID='jury-demo';
   const SESSION_KEY='jury-demo-auth-session';
-  const KEYS=['solsouple-dce-v15','solsouple-track-v15','solsouple-sub-v15','solsouple-chorus-v15'];
+  const KEYS=['solsouple-dce-v15','solsouple-track-v15','solsouple-sub-v15','solsouple-chorus-v15','jury-demo-files-v1'];
+  const FILE_PREFIX='01_Marches/LEON_MOUSSINAC/';
   const originalSetItem=Storage.prototype.setItem;
   let session=null, syncing=false, paused=false, pending=false, timer=null, pollTimer=null, lastRemote='';
   const style=document.createElement('style');
@@ -243,8 +244,9 @@
   const snapshot=()=>{const p={};KEYS.forEach(k=>{const v=localStorage.getItem(k);if(v!==null)p[k]=v});return p};
   function apply(payload){paused=true;try{KEYS.forEach(k=>{if(Object.prototype.hasOwnProperty.call(payload||{},k))originalSetItem.call(localStorage,k,payload[k])});if(typeof improveDashboard==='function')improveDashboard()}finally{paused=false}}
   async function auth(path,body){const r=await fetch(SUPABASE_URL+'/auth/v1/'+path,{method:'POST',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.msg||d.message||d.error_description||'Authentification refusée ('+r.status+')');return d}
-  async function fresh(){if(!session)return; if(Number(session.expires_at||0)>Date.now()+120000)return;if(!session.refresh_token)throw new Error('Session expirée : reconnectez-vous.');const prev=session.user;const d=await auth('token?grant_type=refresh_token',{refresh_token:session.refresh_token});session=Object.assign({},d,{user:d.user||prev,expires_at:Date.now()+Number(d.expires_in||3600)*1000});originalSetItem.call(localStorage,SESSION_KEY,JSON.stringify(session))}
+  async function fresh(){if(!session)return; if(Number(session.expires_at||0)>Date.now()+120000)return;if(!session.refresh_token)throw new Error('Session expirée : reconnectez-vous.');const prev=session.user;const d=await auth('token?grant_type=refresh_token',{refresh_token:session.refresh_token});session=Object.assign({},d,{user:d.user||prev,expires_at:Date.now()+Number(d.expires_in||3600)*1000});window.__juryAccessToken=session.access_token;originalSetItem.call(localStorage,SESSION_KEY,JSON.stringify(session))}
   function headers(extra){return Object.assign({apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+session.access_token},extra||{})}
+  window.__ensureJurySession=async()=>{if(!session)throw new Error('Connexion jury requise.');await fresh();window.__juryAccessToken=session.access_token;return session};
   async function read(){await fresh();const r=await fetch(SUPABASE_URL+'/rest/v1/jury_shared_state?id=eq.'+encodeURIComponent(SHARED_ID)+'&select=payload,updated_at',{headers:headers()});if(!r.ok)throw new Error('Lecture partagée impossible ('+r.status+').');return r.json()}
   async function write(){if(!session||syncing||!pending)return;syncing=true;state('synchronisation…');try{await fresh();const payload=snapshot();const r=await fetch(SUPABASE_URL+'/rest/v1/jury_shared_state?on_conflict=id',{method:'POST',headers:headers({'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({id:SHARED_ID,payload,updated_at:new Date().toISOString(),updated_by:session.user.id})});if(!r.ok)throw new Error('Enregistrement refusé ('+r.status+'): '+(await r.text()));pending=false;state('synchronisé')}catch(e){state('erreur');console.error(e)}finally{syncing=false}}
   function schedule(){if(!session||paused)return;pending=true;clearTimeout(timer);timer=setTimeout(write,900)}
@@ -253,6 +255,48 @@
   async function connected(d,restoring){session=Object.assign({},d,{expires_at:restoring?Number(d.expires_at||0):Date.now()+Number(d.expires_in||3600)*1000});if(restoring)await fresh();originalSetItem.call(localStorage,SESSION_KEY,JSON.stringify(session));window.__juryAccessToken=session.access_token;shade.style.display='none';logout.hidden=false;try{const rows=await read();if(rows.length){lastRemote=rows[0].updated_at||'';apply(rows[0].payload||{});state('données partagées chargées')}else{pending=true;await write();state('espace initialisé')}}catch(e){shade.style.display='flex';say(e.message);state('erreur de connexion');return}clearInterval(pollTimer);pollTimer=setInterval(poll,5000)}
   document.getElementById('jury-auth-form').addEventListener('submit',async e=>{e.preventDefault();const button=e.currentTarget.querySelector('button');button.disabled=true;say('Connexion en cours…');try{const d=await auth('token?grant_type=password',{email:document.getElementById('jury-auth-email').value.trim(),password:document.getElementById('jury-auth-password').value});await connected(d)}catch(err){say(err.message)}finally{button.disabled=false}});
   logout.addEventListener('click',async()=>{try{await fresh();await fetch(SUPABASE_URL+'/auth/v1/logout',{method:'POST',headers:headers()})}catch(e){}session=null;clearInterval(pollTimer);originalSetItem.call(localStorage,SESSION_KEY,'');shade.style.display='flex';logout.hidden=true;state('déconnecté')});
+
+  // Espace de dépôt partagé : les fichiers restent dans le bucket privé existant.
+  function fileHeaders(extra){return headers(extra)}
+  async function refreshFiles(){
+    await window.__ensureJurySession();
+    const r=await fetch(SUPABASE_URL+'/storage/v1/object/list/solsouple',{method:'POST',headers:fileHeaders({'Content-Type':'application/json'}),body:JSON.stringify({prefix:FILE_PREFIX,limit:100,offset:0,sortBy:{column:'name',order:'asc'}})});
+    if(!r.ok)throw new Error('Lecture des pièces impossible ('+r.status+').');
+    const entries=await r.json();const files=(entries||[]).filter(x=>x.id&&x.metadata).map(x=>({name:x.name,size:Number(x.metadata.size||0),updated:x.updated_at||x.created_at||''}));
+    originalSetItem.call(localStorage,'jury-demo-files-v1',JSON.stringify(files));
+    renderFiles(files);
+  }
+  function renderFiles(files){
+    const body=document.getElementById('jury-files-rows');if(!body)return;
+    body.innerHTML=files.length?files.map((f,i)=>'<tr><td>'+escapeHtml(f.name)+'</td><td>'+Math.max(1,Math.round(f.size/1024))+' Ko</td><td><button type="button" data-file-index="'+i+'" class="btn">Télécharger</button></td></tr>').join(''):'<tr><td colspan="3">Aucune pièce déposée pour le moment.</td></tr>';
+    body.querySelectorAll('button[data-file-index]').forEach(b=>b.addEventListener('click',()=>downloadFile(files[Number(b.dataset.fileIndex)].name)));
+  }
+  function escapeHtml(v){return String(v||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+  async function downloadFile(name){
+    try{await window.__ensureJurySession();const path=FILE_PREFIX+name.split('/').map(encodeURIComponent).join('/');
+      const r=await fetch(SUPABASE_URL+'/storage/v1/object/solsouple/'+path,{headers:fileHeaders()});
+      if(!r.ok)throw new Error('Téléchargement impossible ('+r.status+').');
+      const blob=await r.blob(),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    }catch(e){alert(e.message)}
+  }
+  function addFilesPanel(){
+    const page=document.getElementById('dce');if(!page||document.getElementById('jury-files-panel'))return;
+    const card=document.createElement('div');card.className='card';card.id='jury-files-panel';card.style.marginTop='16px';
+    card.innerHTML='<h3>Pièces du marché — espace partagé jury</h3><p class="lead">Déposez ici les documents utiles au dossier Léon Moussinac. Ils sont stockés dans l’espace privé SOLSOUPLE et accessibles depuis les autres postes connectés.</p><label for="jury-files-input">Ajouter des pièces (PDF, Word, Excel, ZIP, images)</label><input id="jury-files-input" type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.zip,.png,.jpg,.jpeg"><div class="actions"><button id="jury-files-upload" class="btn primary" type="button">Déposer les fichiers</button><button id="jury-files-refresh" class="btn" type="button">Actualiser la liste</button></div><p id="jury-files-message" class="muted" aria-live="polite"></p><div class="table"><table><thead><tr><th>Fichier</th><th>Taille</th><th>Action</th></tr></thead><tbody id="jury-files-rows"><tr><td colspan="3">Chargement…</td></tr></tbody></table></div>';
+    page.appendChild(card);
+    document.getElementById('jury-files-refresh').addEventListener('click',()=>refreshFiles().catch(e=>document.getElementById('jury-files-message').textContent=e.message));
+    document.getElementById('jury-files-upload').addEventListener('click',async()=>{
+      const input=document.getElementById('jury-files-input'),msg=document.getElementById('jury-files-message'),files=Array.from(input.files||[]);
+      if(!files.length){msg.textContent='Sélectionnez au moins un fichier.';return}
+      if(files.some(x=>x.size>20*1024*1024)){msg.textContent='Chaque fichier doit faire 20 Mo maximum.';return}
+      const btn=document.getElementById('jury-files-upload');btn.disabled=true;msg.textContent='Dépôt en cours…';
+      try{await window.__ensureJurySession();for(const file of files){const safe=file.name.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-zA-Z0-9._-]+/g,'_').replace(/^\\.+/,'').slice(0,120)||'document';const path=FILE_PREFIX+Date.now()+'_'+safe;const r=await fetch(SUPABASE_URL+'/storage/v1/object/solsouple/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:fileHeaders({'Content-Type':file.type||'application/octet-stream','x-upsert':'false'}),body:file});if(!r.ok)throw new Error('Dépôt refusé pour '+file.name+' ('+r.status+').')}
+        input.value='';await refreshFiles();msg.textContent='Pièces déposées et disponibles sur les autres postes.'; 
+      }catch(e){msg.textContent=e.message}finally{btn.disabled=false}
+    });
+  }
+  addFilesPanel();
+  document.getElementById('nav')?.addEventListener('click',e=>{if(e.target&&e.target.dataset&&e.target.dataset.p==='dce')addFilesPanel()});
   try{const saved=JSON.parse(localStorage.getItem(SESSION_KEY)||'null');if(saved&&saved.access_token&&saved.refresh_token){session=saved;connected(saved,true).catch(e=>{console.warn(e);shade.style.display='flex';say('Session à renouveler. Connectez-vous à nouveau.')})}}catch(e){}
 })();
 </script>
