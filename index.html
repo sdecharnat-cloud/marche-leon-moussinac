@@ -212,7 +212,7 @@
       if (!target) return;
       const items = marketBase();
       target.innerHTML = items.map((m,i) =>
-        '<tr><td><b>'+escAttr(m.reference||'Référence à vérifier')+'</b><br><span class="muted">'+escAttr(m.source||'')+'</span></td>'+
+        '<tr><td><b>'+((m.url&&/^https:\/\//i.test(m.url))?'<a href="'+escAttr(m.url)+'" target="_blank" rel="noopener">'+escAttr(m.reference||'Référence à vérifier')+'</a>':escAttr(m.reference||'Référence à vérifier'))+'</b><br><span class="muted">'+escAttr(m.source||'')+'</span></td>'+
         '<td>'+escAttr(m.object||'Objet à qualifier')+'</td><td>'+escAttr(m.buyer||'Acheteur à préciser')+'</td>'+
         '<td>'+escAttr(m.deadline||'À préciser')+'</td><td><select onchange="updateMarket('+i+',\'status\',this.value)">'+
         ['À qualifier','En cours de traitement','Partenariat','Écarté'].map(v=>'<option '+((m.status||'À qualifier')===v?'selected':'')+'>'+v+'</option>').join('')+
@@ -257,12 +257,12 @@
           const object=f.objet||f.resume_objet||f.intitule||f.titre||f.descriptif||'Objet à qualifier';
           const buyer=f.nomacheteur||f.acheteur||f.nomorganisme||f.organisme||f.nom_acheteur||'Acheteur à préciser';
           const deadline=f.datelimitereponse||f.date_limite_reponse||f.date_limite||f.date_limite_remise_offres||'À préciser';
-          items.unshift({key,source:'BOAMP API',reference:ref,object:String(object),buyer:String(buyer),deadline:String(deadline),status:'À qualifier',action:'Lire l’avis et qualifier la compatibilité SOLSOUPLE.',notes:'Ajouté automatiquement. Vérifier l’avis et le périmètre avant qualification.',lastSeen:now});
+          items.unshift({key,source:'BOAMP API · DILA',reference:ref,url:String(f.url_avis||('https://www.boamp.fr/pages/avis/?q=idweb:'+encodeURIComponent(ref))),object:String(object),buyer:String(buyer),deadline:String(deadline),publication:String(f.dateparution||''),department:String(f.code_departement_prestation||f.code_departement||''),status:'À qualifier',action:'Ouvrir l’avis, vérifier le DCE et qualifier la compatibilité SOLSOUPLE.',notes:'Ajouté automatiquement. Vérifier l’avis, le département, la date limite et le périmètre avant qualification.',lastSeen:now});
           added++;
         });
         saveMarketBase(items); renderMarketBase();
         info.className='alert ok';
-        info.innerHTML='<b>Mise à jour terminée :</b> '+added+' nouveau(x) marché(s) ajouté(s), '+known+' marché(s) déjà connu(s) actualisé(s), '+ignored+' avis sans référence ignoré(s).<br>Les statuts, actions et notes des marchés déjà enregistrés sont conservés.';
+        info.innerHTML='<b>Mise à jour terminée :</b> '+added+' nouveau(x) marché(s) ajouté(s), '+known+' marché(s) déjà connu(s) actualisé(s), '+ignored+' avis sans référence ignoré(s).<br>Source : API officielle BOAMP / DILA. Les statuts, actions et notes des marchés déjà enregistrés sont conservés. Ouvrez la référence pour consulter l’avis officiel.';
       } catch(error) {
         info.className='alert block';
         info.textContent='Recherche BOAMP non disponible : '+error.message+'. Aucune donnée existante n’a été supprimée ni écrasée.';
@@ -271,7 +271,15 @@
     function addMarketSearchPanel() {
       if($('jury-boamp-panel')) return;
       const card=document.createElement('div'); card.className='card'; card.id='jury-boamp-panel'; card.style.marginTop='14px';
-      card.innerHTML='<h3>Base marchés et mise à jour BOAMP</h3>'+
+      card.innerHTML='<h3>Recherche sur les plateformes de marchés publics</h3>'+
+        '<p class="muted">Démonstration de la recherche multi-plateforme : ouvrez les portails, appliquez les profils SOLSOUPLE et qualifiez les avis. Les identifiants restent saisis directement sur les plateformes et ne sont pas enregistrés dans l’application.</p>'+
+        '<div class="actions">'+
+        '<a class="btn" href="https://www.boamp.fr/" target="_blank" rel="noopener">Ouvrir BOAMP</a>'+
+        '<a class="btn" href="https://www.mpe76.fr/" target="_blank" rel="noopener">Ouvrir MPE76</a>'+
+        '<a class="btn" href="https://www.awsolutions.fr/" target="_blank" rel="noopener">Ouvrir AW Solutions</a>'+
+        '<a class="btn" href="https://www.marches-publics.gouv.fr/" target="_blank" rel="noopener">Ouvrir PLACE</a></div>'+
+        '<p class="muted">À montrer au jury : choix de la plateforme, filtres géographiques, mots-clés / CPV, consultation de l’avis et qualification dans la base de suivi ci-dessous.</p>'+
+        '<h3>Base marchés et mise à jour BOAMP</h3>'+
         '<p class="muted">La recherche interroge l’API publique BOAMP et repère les avis liés aux sols souples, aires de jeux, EPDM, dalles amortissantes et revêtements de sol. Chaque avis est identifié par sa référence BOAMP.</p>'+
         '<div class="actions"><button id="boampSearchButton" class="btn primary" type="button" onclick="searchBoampMarkets()">Rechercher les marchés BOAMP</button></div>'+
         '<div id="boampSearchInfo" class="alert"><b>Prêt à mettre à jour.</b><br>Les marchés déjà présents ne sont pas dupliqués : seule leur date de dernière détection est actualisée. Le suivi interne est préservé.</div>'+
