@@ -350,7 +350,7 @@
             { j:'J-1 (14/02)', title:'Dépôt électronique anticipé sur https://www.mpe76.fr (24h avant clôture)', detail:'Séparation stricte 01_Candidature et 02_Offre. Signature facultative au dépôt (ou PAdES). Archivage de l’accusé de réception.', owner:'Assistant(e) MP', status:'Priorité', cls:'rose' },
             { j:'J-0 (15/02 16h)', title:'Clôture de la consultation — Remise des offres au plus tard à 16h00', detail:'Heure limite impérative (fuseau GMT+01:00 Paris).', owner:'Jalon Acheteur', status:'Échéance', cls:'rose' }
         ];
-        $('planning').innerHTML = `<h2>Rétroplanning de réponse — Marché Léon Moussinac (Compétence C5)</h2><p class="lead">Planification réaliste des actions à rebours de la date limite de remise des offres fixée au <b>lundi 15 février 2027 à 16h00</b>.</p><div class="card">${tasks.map(t => `<div class="task"><span class="badge ${t.cls}">${t.j}</span><div><b>${t.title}</b><br><span class="muted">${t.detail}</span></div><span>${t.owner}</span><span class="badge ${t.cls}">${t.status}</span></div>`).join('')}</div>`;
+        $('planning').innerHTML = `<h2>Rétroplanning de réponse — Marché Léon Moussinac (Compétence C5)</h2><p class="lead">Planification réaliste des actions à rebours de la date limite de remise des offres fixée au <b>lundi 15 février 2027 à 16h00</b>.</p><div class="card">${tasks.slice().reverse().map(t => `<div class="task"><span class="badge ${t.cls}">${t.j}</span><div><b>${t.title}</b><br><span class="muted">${t.detail}</span></div><span>${t.owner}</span><span class="badge ${t.cls}">${t.status}</span></div>`).join('')}</div>`;
     }
 
     function submissionRequirements() {
