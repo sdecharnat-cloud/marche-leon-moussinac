@@ -249,6 +249,14 @@
           const f=record.fields||record;
           const all=JSON.stringify(f).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
           if(!terms.some(term=>all.includes(term.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()))) return;
+          // Le profil VEI-01 cible les départements enregistrés et les consultations encore ouvertes.
+          const departments=['76','14','27','91','93','94','95'];
+          const rawDepartment=f.code_departement_prestation||f.code_departement||[];
+          const departmentValues=(Array.isArray(rawDepartment)?rawDepartment:[rawDepartment]).map(x=>String(x).padStart(2,'0'));
+          if(departmentValues.length && !departmentValues.some(x=>departments.includes(x))) return;
+          const rawDeadline=f.datelimitereponse||f.date_limite_reponse||f.date_limite||f.date_limite_remise_offres||'';
+          const deadlineDate=rawDeadline?new Date(rawDeadline):null;
+          if(!deadlineDate || Number.isNaN(deadlineDate.getTime()) || deadlineDate.getTime()<Date.now()) return;
           const rawRef=f.idweb||f.reference||f.num_annonce||f.id||record.id;
           if(!rawRef){ignored++;return;}
           const ref=String(rawRef).trim(), key='boamp:'+ref.toLowerCase();
@@ -256,7 +264,7 @@
           if(existing){existing.lastSeen=now;known++;return;}
           const object=f.objet||f.resume_objet||f.intitule||f.titre||f.descriptif||'Objet à qualifier';
           const buyer=f.nomacheteur||f.acheteur||f.nomorganisme||f.organisme||f.nom_acheteur||'Acheteur à préciser';
-          const deadline=f.datelimitereponse||f.date_limite_reponse||f.date_limite||f.date_limite_remise_offres||'À préciser';
+          const deadline=rawDeadline||'À préciser';
           items.unshift({key,source:'BOAMP API · DILA',reference:ref,url:String(f.url_avis||('https://www.boamp.fr/pages/avis/?q=idweb:'+encodeURIComponent(ref))),object:String(object),buyer:String(buyer),deadline:String(deadline),publication:String(f.dateparution||''),department:String(f.code_departement_prestation||f.code_departement||''),status:'À qualifier',action:'Ouvrir l’avis, vérifier le DCE et qualifier la compatibilité SOLSOUPLE.',notes:'Ajouté automatiquement. Vérifier l’avis, le département, la date limite et le périmètre avant qualification.',lastSeen:now});
           added++;
         });
@@ -473,7 +481,7 @@
   function addFilesPanel(){
     const page=document.getElementById('dce');if(!page||document.getElementById('jury-files-panel'))return;
     const card=document.createElement('div');card.className='card';card.id='jury-files-panel';card.style.marginTop='16px';
-    card.innerHTML='<h3>Pièces du marché — espace partagé jury</h3><p class="lead">Déposez ici les documents utiles au dossier Léon Moussinac. Ils sont stockés dans l’espace privé SOLSOUPLE et accessibles depuis les autres postes connectés.</p><label for="jury-files-input">Ajouter des pièces (PDF, Word, Excel, ZIP, images)</label><input id="jury-files-input" type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.zip,.png,.jpg,.jpeg"><div class="actions"><button id="jury-files-upload" class="btn primary" type="button">Déposer les fichiers</button><button id="jury-files-refresh" class="btn" type="button">Actualiser la liste</button></div><p id="jury-files-message" class="muted" aria-live="polite"></p><div class="table"><table><thead><tr><th>Fichier</th><th>Taille</th><th>Action</th></tr></thead><tbody id="jury-files-rows"><tr><td colspan="3">Chargement…</td></tr></tbody></table></div>';
+    card.innerHTML='<h3>Pièces du marché — espace partagé jury</h3><p class="lead">Sélectionnez un fichier depuis cet ordinateur pour le transférer dans le stockage distant privé Supabase (bucket SOLSOUPLE). Le fichier n’est pas conservé uniquement sur votre poste : les autres membres du jury connectés peuvent le consulter et le télécharger.</p><label for="jury-files-input">Choisir les pièces à transférer vers l’espace partagé (PDF, Word, Excel, ZIP, images)</label><input id="jury-files-input" type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.zip,.png,.jpg,.jpeg"><div class="actions"><button id="jury-files-upload" class="btn primary" type="button">Déposer les fichiers</button><button id="jury-files-refresh" class="btn" type="button">Actualiser la liste</button></div><p id="jury-files-message" class="muted" aria-live="polite"></p><div class="table"><table><thead><tr><th>Fichier</th><th>Taille</th><th>Action</th></tr></thead><tbody id="jury-files-rows"><tr><td colspan="3">Chargement…</td></tr></tbody></table></div>';
     page.appendChild(card);
     document.getElementById('jury-files-refresh').addEventListener('click',()=>refreshFiles().catch(e=>document.getElementById('jury-files-message').textContent=e.message));
     document.getElementById('jury-files-upload').addEventListener('click',async()=>{
