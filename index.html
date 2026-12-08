@@ -186,6 +186,94 @@
         $('veille').innerHTML = `<h2>Veille commerciale et qualification d'opportunités (Compétence C1)</h2><p class="lead">Paramétrage des profils de veille sur les plateformes dématérialisées (codes CPV, mots-clés, zones géographiques et seuils).</p><div class="card"><h3>Profils de veille actifs — SOLSOUPLE SARL</h3><div class="table"><table><thead><tr><th>Réf.</th><th>Plateforme</th><th>Zone géographique</th><th>Codes CPV ciblés</th><th>Mots-clés & Filtres</th><th>Fréquence</th><th>État</th></tr></thead><tbody><tr><td><b>VEI-01</b></td><td><b>BOAMP</b><br><span class="muted">compte.boamp.fr</span></td><td>Normandie & Île-de-France (76, 14, 27, 91, 93, 94, 95)</td><td>45454100-5 (Réfection)<br>45432111-5 (Sols souples)</td><td>"sol souple" OR "aire de jeux" OR "EPDM" · Travaux · MAPA &lt; 300 k€ HT · Critères environnementaux</td><td>Quotidienne</td><td><span class="badge green">Actif</span></td></tr><tr><td><b>VEI-02</b></td><td><b>MPE76 / AW Solutions</b><br><span class="muted">mpe76.fr / awsolutions.fr</span></td><td>Seine-Maritime (76) & Normandie</td><td>45454100-5 · 37535200-9<br>45112723-9 (Terrains de jeux)</td><td>"sol coulé", "dalle amortissante", "EN 1177", "aire de jeux", "revêtement amortissant"</td><td>Quotidienne</td><td><span class="badge green">Actif</span></td></tr><tr><td><b>VEI-03</b></td><td><b>PLACE</b><br><span class="muted">marches-publics.gouv.fr</span></td><td>National (Établissements publics)</td><td>45432000-4 · 45432111-5<br>50870000-4 (Entretien jeux)</td><td>"réfection sol souple", "aires de jeux", "sols sportifs" · Montant 20 k€ à 500 k€ HT</td><td>Hebdomadaire</td><td><span class="badge green">Actif</span></td></tr></tbody></table></div></div>`;
     }
 
+
+    /* JURY-RESTORE-BOAMP-WATCH-V1 */
+    // Restaure la base de veille BOAMP de la version complète, tout en la synchronisant entre les postes jury.
+    const juryMarketSeed = marketBase;
+    marketBase = function() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('solsouple-market-base') || 'null');
+        if (Array.isArray(saved)) return saved;
+      } catch(e) {}
+      const seed = juryMarketSeed();
+      localStorage.setItem('solsouple-market-base', JSON.stringify(seed));
+      return seed;
+    };
+    function saveMarketBase(items) {
+      localStorage.setItem('solsouple-market-base', JSON.stringify(items));
+    }
+    function marketBadge(status) {
+      const type = status === 'En cours de traitement' ? 'blue' : status === 'À qualifier' ? 'green' : status === 'Partenariat' ? 'amber' : 'gray';
+      return '<span class="badge '+type+'">'+escAttr(status)+'</span>';
+    }
+    function renderMarketBase() {
+      const target = $('marketBaseRows');
+      if (!target) return;
+      const items = marketBase();
+      target.innerHTML = items.map((m,i) =>
+        '<tr><td><b>'+escAttr(m.reference||'Référence à vérifier')+'</b><br><span class="muted">'+escAttr(m.source||'')+'</span></td>'+
+        '<td>'+escAttr(m.object||'Objet à qualifier')+'</td><td>'+escAttr(m.buyer||'Acheteur à préciser')+'</td>'+
+        '<td>'+escAttr(m.deadline||'À préciser')+'</td><td><select onchange="updateMarket('+i+',\'status\',this.value)">'+
+        ['À qualifier','En cours de traitement','Partenariat','Écarté'].map(v=>'<option '+((m.status||'À qualifier')===v?'selected':'')+'>'+v+'</option>').join('')+
+        '</select><br>'+marketBadge(m.status||'À qualifier')+'</td><td>'+
+        '<input value="'+escAttr(m.action||'')+'" placeholder="Prochaine action" oninput="updateMarket('+i+',\'action\',this.value)">'+
+        '<textarea style="margin-top:5px;min-height:52px" placeholder="Notes internes" oninput="updateMarket('+i+',\'notes\',this.value)">'+escAttr(m.notes||'')+'</textarea>'+
+        '<small class="muted">Dernière détection : '+escAttr(m.lastSeen||'—')+'</small></td></tr>'
+      ).join('');
+    }
+    function updateMarket(i,key,value) {
+      const items=marketBase(); if(!items[i]) return;
+      items[i][key]=value; saveMarketBase(items);
+      if(key==='status') renderMarketBase();
+    }
+    async function searchBoampMarkets() {
+      const info=$('boampSearchInfo'), button=$('boampSearchButton');
+      if(!info) return;
+      if(button) button.disabled=true;
+      info.className='alert'; info.textContent='Recherche BOAMP en cours… Les avis sont comparés à la base SOLSOUPLE.';
+      try {
+        const terms=['sol souple','sols souples','aire de jeux','aires de jeux','epdm','dalle amortissante','revêtement de sol','revêtements de sol','terrain de jeux','sol coulé','revêtement amortissant'];
+        const response=await fetch('https://www.boamp.fr/api/explore/v2.1/catalog/datasets/boamp/records?limit=100');
+        if(!response.ok) throw new Error('API BOAMP indisponible ('+response.status+')');
+        const data=await response.json(), records=Array.isArray(data.results)?data.results:[];
+        const items=marketBase(); let added=0,known=0,ignored=0;
+        const now=new Date().toLocaleString('fr-FR');
+        records.forEach(record=>{
+          const f=record.fields||record;
+          const all=JSON.stringify(f).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+          if(!terms.some(term=>all.includes(term.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()))) return;
+          const rawRef=f.idweb||f.reference||f.num_annonce||f.id||record.id;
+          if(!rawRef){ignored++;return;}
+          const ref=String(rawRef).trim(), key='boamp:'+ref.toLowerCase();
+          const existing=items.find(item=>item.key===key || (item.source==='BOAMP API' && String(item.reference).toLowerCase()===ref.toLowerCase()));
+          if(existing){existing.lastSeen=now;known++;return;}
+          const object=f.objet||f.resume_objet||f.intitule||f.titre||f.descriptif||'Objet à qualifier';
+          const buyer=f.acheteur||f.nomorganisme||f.organisme||f.nom_acheteur||'Acheteur à préciser';
+          const deadline=f.date_limite_reponse||f.date_limite||f.datelimitereponse||f.date_limite_remise_offres||'À préciser';
+          items.unshift({key,source:'BOAMP API',reference:ref,object:String(object),buyer:String(buyer),deadline:String(deadline),status:'À qualifier',action:'Lire l’avis et qualifier la compatibilité SOLSOUPLE.',notes:'Ajouté automatiquement. Vérifier l’avis et le périmètre avant qualification.',lastSeen:now});
+          added++;
+        });
+        saveMarketBase(items); renderMarketBase();
+        info.className='alert ok';
+        info.innerHTML='<b>Mise à jour terminée :</b> '+added+' nouveau(x) marché(s) ajouté(s), '+known+' marché(s) déjà connu(s) actualisé(s), '+ignored+' avis sans référence ignoré(s).<br>Les statuts, actions et notes des marchés déjà enregistrés sont conservés.';
+      } catch(error) {
+        info.className='alert block';
+        info.textContent='Recherche BOAMP non disponible : '+error.message+'. Aucune donnée existante n’a été supprimée ni écrasée.';
+      } finally { if(button) button.disabled=false; }
+    }
+    function addMarketSearchPanel() {
+      if($('jury-boamp-panel')) return;
+      const card=document.createElement('div'); card.className='card'; card.id='jury-boamp-panel'; card.style.marginTop='14px';
+      card.innerHTML='<h3>Base marchés et mise à jour BOAMP</h3>'+
+        '<p class="muted">La recherche interroge l’API publique BOAMP et repère les avis liés aux sols souples, aires de jeux, EPDM, dalles amortissantes et revêtements de sol. Chaque avis est identifié par sa référence BOAMP.</p>'+
+        '<div class="actions"><button id="boampSearchButton" class="btn primary" type="button" onclick="searchBoampMarkets()">Rechercher les marchés BOAMP</button></div>'+
+        '<div id="boampSearchInfo" class="alert"><b>Prêt à mettre à jour.</b><br>Les marchés déjà présents ne sont pas dupliqués : seule leur date de dernière détection est actualisée. Le suivi interne est préservé.</div>'+
+        '<div class="table"><table><thead><tr><th>Référence / source</th><th>Objet</th><th>Acheteur</th><th>Date limite</th><th>Statut</th><th>Suivi interne</th></tr></thead><tbody id="marketBaseRows"></tbody></table></div>';
+      $('veille').append(card); renderMarketBase();
+    }
+    const previousBuildVeillePage=buildVeillePage;
+    buildVeillePage=function() { previousBuildVeillePage(); addMarketSearchPanel(); };
+
     function buildDcePage() {
         const card = document.createElement('div'); card.className = 'card';
         card.innerHTML = `<div class="grid"><div><label>Marché sélectionné</label><select id="analysis-market" onchange="renderIndividualAnalysis()"></select></div><div><label>Canal de questions acheteur (Art. 10 RC)</label><input id="analysis-buyer-email" type="text" onchange="saveIndividualAnalysis()"></div><div><label>Pièces du DCE analysées</label><input id="analysis-docs" type="text" onchange="saveIndividualAnalysis()"></div><div><label>Date limite des questions (J-10 selon Art. 10 RC)</label><input id="analysis-question-deadline" type="date" onchange="saveIndividualAnalysis()"></div><div class="full"><label>1. Synthèse complète du besoin, critères et clauses RSE / Environnement</label><textarea id="analysis-summary" style="min-height:190px" onchange="saveIndividualAnalysis()"></textarea></div><div><label>2. Matrice des incohérences & anomalies relevées (AAPC / RC / Contrat / CCTP)</label><textarea id="analysis-issues" style="min-height:240px" onchange="saveIndividualAnalysis()"></textarea></div><div><label>3. Questions anonymes à poser à l'acheteur via MPE76</label><textarea id="analysis-questions" style="min-height:240px" onchange="saveIndividualAnalysis()"></textarea></div><div class="full"><label>4. Pièces exigées par le RC / DCE (alimente automatiquement le contrôle C3/C6)</label><textarea id="analysis-required-pieces" style="min-height:65px" onchange="saveIndividualAnalysis()"></textarea></div></div><div class="actions"><button class="btn primary" type="button" onclick="saveIndividualAnalysis();alert('Analyse enregistrée.')">Enregistrer les modifications</button><button class="btn" type="button" onclick="copy('analysis-questions','Questions copiées')">Copier les questions acheteur</button><button class="btn teal" type="button" onclick="exportIndividualWord()">Exporter le rapport d'analyse (.doc)</button></div><div style="margin-top:16px"><h3>Prompt IA utilisé pour le décryptage du DCE (Compétence C2)</h3><div class="prompt" id="individualPrompt"></div><div class="actions"><button class="btn" type="button" onclick="copy('individualPrompt','Prompt IA copié')">Copier le prompt IA</button></div></div>`;
@@ -297,7 +385,7 @@
   const SUPABASE_PUBLISHABLE_KEY='sb_publishable_iNtLZtB4xS8xvMboyQLcBA_no-eaOuZ';
   const SHARED_ID='jury-demo';
   const SESSION_KEY='jury-demo-auth-session';
-  const KEYS=['solsouple-dce-v15','solsouple-track-v15','solsouple-sub-v15','solsouple-chorus-v15','jury-demo-files-v1'];
+  const KEYS=['solsouple-dce-v15','solsouple-track-v15','solsouple-sub-v15','solsouple-chorus-v15','jury-demo-files-v1','solsouple-market-base'];
   const FILE_PREFIX='01_Marches/LEON_MOUSSINAC/';
   const originalSetItem=Storage.prototype.setItem;
   let session=null, syncing=false, paused=false, pending=false, timer=null, pollTimer=null, filePollTimer=null, uploadSeq=0, lastRemote='';
