@@ -1,4 +1,4 @@
-name: Publish jury demo preview
+name: Publish isolated jury preview alongside the reference site
 on:
   push:
     branches:
@@ -20,12 +20,29 @@ jobs:
     steps:
       - name: Checkout jury demo branch
         uses: actions/checkout@v4
+        with:
+          ref: demo-jury-integration
+          path: jury-source
+      - name: Checkout untouched reference version
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: reference-source
+      - name: Build separated Pages artifact
+        run: |
+          mkdir -p _site/jury
+          rsync -a --exclude='.git' --exclude='.github' reference-source/ _site/
+          rsync -a --exclude='.git' --exclude='.github' jury-source/ _site/jury/
+          touch _site/.nojekyll
+          test -s _site/index.html
+          test -s _site/jury/index.html
+          echo "Reference site and jury preview are published in separate paths."
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
-      - name: Upload site artifact
+      - name: Upload separated site artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
-      - name: Deploy preview
+          path: _site
+      - name: Deploy separated Pages site
         id: deployment
         uses: actions/deploy-pages@v4
