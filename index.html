@@ -311,14 +311,14 @@
         const a = marketAnalyses()[select.value] || {};
         $('analysis-docs').value = a.docs || ''; $('analysis-buyer-email').value = a.buyerEmail || ''; $('analysis-question-deadline').value = a.questionDeadline || '';
         $('analysis-summary').value = a.summary || ''; $('analysis-issues').value = a.issues || ''; $('analysis-questions').value = a.questions || ''; $('analysis-required-pieces').value = a.requiredPieces || '';
-        if($('jury-dce-extracted'))$('jury-dce-extracted').value=juryDceTextByMarket[select.value]||'';
+        juryDceTextByMarket[select.value]=a.extractedText||juryDceTextByMarket[select.value]||'';if($('jury-dce-extracted'))$('jury-dce-extracted').value=juryDceTextByMarket[select.value];
         buildIndividualPrompt();
         if(typeof refreshJuryDceFiles==='function')refreshJuryDceFiles();
     }
 
     function saveIndividualAnalysis() {
         const key = $('analysis-market').value; const all = marketAnalyses();
-        all[key] = { docs:$('analysis-docs').value, buyerEmail:$('analysis-buyer-email').value, questionDeadline:$('analysis-question-deadline').value, summary:$('analysis-summary').value, issues:$('analysis-issues').value, questions:$('analysis-questions').value, requiredPieces:$('analysis-required-pieces').value };
+        all[key] = { docs:$('analysis-docs').value, buyerEmail:$('analysis-buyer-email').value, questionDeadline:$('analysis-question-deadline').value, summary:$('analysis-summary').value, issues:$('analysis-issues').value, questions:$('analysis-questions').value, requiredPieces:$('analysis-required-pieces').value, extractedText:juryDceTextByMarket[key]||all[key]?.extractedText||'' };
         saveMarketAnalyses(all); buildIndividualPrompt(); renderTrackedMarkets();
     }
 
@@ -380,7 +380,7 @@
         else if(ext==='txt')content=await blob.text();else throw new Error('Format non pris en charge pour extraction automatique.');
         if(!content.trim())throw new Error('Aucun texte détecté (document scanné possible).');chunks.push('===== '+item.name+' =====\\n'+content.trim().slice(0,60000));
       }catch(e){errors.push(item.name+' : '+e.message);}}
-      const all=chunks.join('\\n\\n');juryDceTextByMarket[$('analysis-market').value]=all;if($('jury-dce-extracted'))$('jury-dce-extracted').value=all;
+      const all=chunks.join('\\n\\n');const marketKey=$('analysis-market').value;juryDceTextByMarket[marketKey]=all;if($('jury-dce-extracted'))$('jury-dce-extracted').value=all;
       if($('analysis-docs')){$('analysis-docs').value=files.map(f=>f.name).join(', ');saveIndividualAnalysis();}
       buildIndividualPrompt();if(status)status.textContent=chunks.length+' pièce(s) extraite(s), '+all.length.toLocaleString('fr-FR')+' caractères.'+(errors.length?' Échecs : '+errors.join(' | '):'');
     }
