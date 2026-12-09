@@ -482,10 +482,10 @@
         refreshDepositProofs();
     }
 
-    const CHORUS_STATUSES = ['Brouillon','Déposée','Mise à disposition','Complétée','A recycler','Suspendue','Rejetée','Service fait','Mandatée','Mise à disposition du comptable','Comptabilisée','Mise en paiement'];
+    const CHORUS_STATUSES = ['Brouillon','Déposée','Mise à disposition','Complétée','Suspendue','Rejetée','Service fait','Mandatée','Mise à disposition du comptable','Comptabilisée','Mise en paiement'];
     function normalizeChorusStatus(status) {
         const value=String(status||'').trim();
-        if(CHORUS_STATUSES.includes(value)) return value;
+        if(CHORUS_STATUSES.includes(value) || value === 'A recycler') return value;
         if(/^Acceptée$/i.test(value)) return value;
         if(/^Rejetée \(pièce manquante \/ erreur\)$/i.test(value)) return 'Rejetée';
         if(/^Mise à disposition du destinataire$/i.test(value)) return 'Mise à disposition';
