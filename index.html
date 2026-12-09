@@ -399,12 +399,14 @@
     }
     function wordEscape(v) { return String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>'); }
     function exportIndividualWord() {
+        saveIndividualAnalysis();
         const market = marketBase().find(m => m.key === $('analysis-market').value) || {};
-        const html = `<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:Arial,sans-serif;color:#203040;margin:36px;line-height:1.45}h1{font-size:20pt;color:#163c60}h2{font-size:13pt;color:#163c60;border-bottom:1px solid #d7e2ea;padding-bottom:4px;margin-top:22px}</style></head><body><h1>Analyse DCE — ${wordEscape(market.reference)}</h1><p><b>Marché :</b> ${wordEscape(market.object)}<br><b>Acheteur :</b> ${wordEscape(market.buyer)}<br><b>Date limite :</b> ${wordEscape(market.deadline)}</p><h2>1. Synthèse du besoin, critères et clauses RSE</h2><p>${wordEscape($('analysis-summary').value)}</p><h2>2. Anomalies et incohérences relevées</h2><p>${wordEscape($('analysis-issues').value)}</p><h2>3. Questions anonymes à poser à l'acheteur (MPE76)</h2><p>${wordEscape($('analysis-questions').value)}</p><h2>4. Pièces exigées par le RC / DCE</h2><p>${wordEscape($('analysis-required-pieces').value)}</p>
+        const exportedAt = new Date().toLocaleString('fr-FR');
+        const html = `<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:Arial,sans-serif;color:#203040;margin:36px;line-height:1.45}h1{font-size:20pt;color:#163c60}h2{font-size:13pt;color:#163c60;border-bottom:1px solid #d7e2ea;padding-bottom:4px;margin-top:22px}</style></head><body><h1>Analyse DCE — ${wordEscape(market.reference)}</h1><p><b>Marché :</b> ${wordEscape(market.object)}<br><b>Acheteur :</b> ${wordEscape(market.buyer)}<br><b>Date limite :</b> ${wordEscape(market.deadline)}<br><b>Canal de questions :</b> ${wordEscape($('analysis-buyer-email').value)}<br><b>Date limite des questions :</b> ${wordEscape($('analysis-question-deadline').value)}<br><b>Exporté le :</b> ${wordEscape(exportedAt)}</p><h2>1. Synthèse du besoin, critères et clauses RSE</h2><p>${wordEscape($('analysis-summary').value)}</p><h2>2. Anomalies et incohérences relevées</h2><p>${wordEscape($('analysis-issues').value)}</p><h2>3. Questions anonymes à poser à l'acheteur (MPE76)</h2><p>${wordEscape($('analysis-questions').value)}</p><h2>4. Pièces exigées par le RC / DCE</h2><p>${wordEscape($('analysis-required-pieces').value)}</p>
 
 
 </body></html>`;
-        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + html], { type: 'application/msword' })); a.download = 'Analyse_DCE_Leon_Moussinac_SOLSOUPLE.doc'; a.click();
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + html], { type: 'application/msword' })); a.download = 'Analyse_DCE_' + String(market.reference || 'Marche').replace(/[^A-Za-z0-9_-]+/g,'_') + '_SOLSOUPLE.doc'; a.click();
     }
 
     function openMarketAnalysis(key) { go('dce'); const select = $('analysis-market'); if (select) { select.value = key; renderIndividualAnalysis(); } }
