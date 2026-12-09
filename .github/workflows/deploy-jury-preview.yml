@@ -1,4 +1,4 @@
-name: Publish isolated jury preview alongside the reference site
+name: Publish isolated jury preview alongside the reference site (fresh run)
 on:
   push:
     branches:
