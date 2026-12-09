@@ -486,10 +486,10 @@
     function normalizeChorusStatus(status) {
         const value=String(status||'').trim();
         if(CHORUS_STATUSES.includes(value)) return value;
-        if(/^Acceptée$/i.test(value)) return 'Mise à disposition';
+        if(/^Acceptée$/i.test(value)) return value;
         if(/^Rejetée \(pièce manquante \/ erreur\)$/i.test(value)) return 'Rejetée';
         if(/^Mise à disposition du destinataire$/i.test(value)) return 'Mise à disposition';
-        return 'Déposée';
+        return value || 'Brouillon';
     }
     function chorusInvoices() {
         try { const data = JSON.parse(localStorage.getItem('solsouple-chorus-v15') || 'null'); if (Array.isArray(data) && data.length) return data.map(x => { const item=Object.assign({eng:'À renseigner',date:'',status:'Acceptée',history:[]},x); item.status=normalizeChorusStatus(item.status); item.history=(Array.isArray(item.history)?item.history:[]).map(h=>Object.assign({},h,{status:normalizeChorusStatus(h.status)})); return item; }); } catch (e) {}
