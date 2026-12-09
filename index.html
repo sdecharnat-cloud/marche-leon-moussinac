@@ -370,7 +370,7 @@
       if(!juryDceScriptPromises[name])juryDceScriptPromises[name]=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=url;script.onload=()=>window[name]?resolve(window[name]):reject(new Error('Bibliothèque '+name+' indisponible.'));script.onerror=()=>reject(new Error('Chargement de '+name+' impossible.'));document.head.appendChild(script);});
       return juryDceScriptPromises[name];
     }
-    async async function extractJuryDceFiles(){
+    async function extractJuryDceFiles(){
       const status=$('jury-dce-status'),files=juryDceFilesByMarket[$('analysis-market').value]||[];
       if(!files.length){if(status)status.textContent='Aucune pièce : actualisez la liste ou déposez les documents.';return;}
       const chunks=[],errors=[];if(status)status.textContent='Extraction du contenu en cours…';
